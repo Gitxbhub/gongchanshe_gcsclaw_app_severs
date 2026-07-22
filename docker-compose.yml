@@ -1,0 +1,60 @@
+# ============================================================
+# GCSClaw 后端部署编排
+# ============================================================
+# 默认数据库：SQLite（零依赖，数据持久化到宿主机 ./server-data，
+#   通过 volumes 挂载到容器内 /app/data）。
+#
+# 切换到 PostgreSQL：
+#   1) 取消下方 `postgres` 服务（及其 volumes）的注释；
+#   2) 把 .env 中的 DATABASE_URL 改为：
+#        postgresql://postgres:postgres@postgres:5432/gcsclaw?schema=public
+#   3) 由于 app 服务的 environment.DATABASE_URL 优先级高于 env_file(.env)，
+#      需同步把 app.environment 里的 DATABASE_URL 改为上面的 postgres 连接串，
+#      或直接删除 app.environment 中的 DATABASE_URL 覆盖项（改用 .env 的值）。
+#   4) docker compose up -d
+# ============================================================
+
+version: "3.9"
+
+services:
+  app:
+    build: .
+    container_name: gcsclaw-server
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    # 沿用现有 .env（JWT_SECRET / LLM_* / OAUTH_* / CORS_ORIGIN 等）
+    env_file:
+      - .env
+    environment:
+      # 覆盖 .env 里的 file:./dev.db，指向容器内持久化目录 /app/data
+      # （environment 优先级高于 env_file）
+      - DATABASE_URL=file:/app/data/gcsclaw.db
+    # SQLite 持久化：宿主机 ./server-data <-> 容器 /app/data
+    volumes:
+      - ./server-data:/app/data
+    healthcheck:
+      # 探测真实健康检查端点 /api/health（返回 200）。
+      # 根路径 "/" 在全局前缀下返回 404，wget 会返回非零导致误判 unhealthy，
+      # 因此这里用 /api/health。
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  # ----- 可选：切换到 PostgreSQL 时取消注释 -----
+  # postgres:
+  #   image: postgres:16-alpine
+  #   restart: unless-stopped
+  #   environment:
+  #     POSTGRES_USER: postgres
+  #     POSTGRES_PASSWORD: postgres
+  #     POSTGRES_DB: gcsclaw
+  #   ports:
+  #     - "5432:5432"
+  #   volumes:
+  #     - gcsclaw_pg:/var/lib/postgresql/data
+
+# volumes:
+#   gcsclaw_pg:

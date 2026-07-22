@@ -1,0 +1,26 @@
+# 依赖与构建产物（将由镜像内重新安装/编译）
+node_modules
+dist
+
+# 本地环境变量与密钥（勿打入镜像；compose 通过 env_file 在宿主机读取）
+.env
+.env.*
+!.env.example
+
+# 数据库文件与持久化目录
+*.db
+*.db-journal
+server-data
+
+# 测试与覆盖率（不进生产镜像）
+test
+coverage
+
+# 版本控制与 CI 配置
+.git
+.github
+.gitignore
+
+# 系统与编辑器临时文件
+.DS_Store
+*.log

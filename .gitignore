@@ -1,0 +1,19 @@
+# ===== Node / NestJS =====
+node_modules/
+dist/
+
+# ===== Secrets / local data =====
+.env
+*.db
+*.db-journal
+server-data/
+
+# ===== Test / logs =====
+coverage/
+.nyc_output/
+logs/
+*.log
+.DS_Store
+
+# NOTE: .env.example is intentionally tracked (safe template).
+#       docker-compose.yml reads .env at deploy time on the server.

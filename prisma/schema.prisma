@@ -1,0 +1,76 @@
+// GCSClaw Prisma schema
+// MVP 默认 SQLite（零依赖）；切换到 PostgreSQL 只需把 provider 改为 postgresql
+// 并保持 DATABASE_URL 指向对应库（schema 结构不变）。
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id             String         @id @default(uuid())
+  phone          String?        @unique
+  email          String?        @unique
+  status         String         @default("active") // guest | active
+  defaultModelId String?
+  avatarUrl      String?        // [增量 R11] 第三方头像
+  displayName    String?        // [增量 R11] 第三方昵称 / 展示名
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  lastLoginAt    DateTime?
+  conversations  Conversation[]
+  accountLinks   AccountLink[]  // [增量 R11] 第三方绑定关系
+}
+
+model AccountLink {
+  id             String   @id @default(uuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider       String   // wechat | apple | google | dev
+  providerUserId String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([provider, providerUserId])
+  @@index([userId])
+}
+
+model Conversation {
+  id            String    @id @default(uuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title         String    @default("新对话")
+  modelId       String
+  isArchived    Boolean   @default(false)
+  version       Int       @default(1)
+  lastMessageAt DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  messages      Message[]
+}
+
+model Message {
+  id             String       @id @default(uuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           String // system | user | assistant
+  content        String
+  tokensUsed     Int?
+  status         String       @default("done") // streaming | done | error
+  finishReason   String?
+  clientTempId   String? // 游客 / 乐观更新对齐
+  createdAt      DateTime     @default(now())
+}
+
+model ModelProvider {
+  id               String  @id // 如 "mock" / "openai-compatible"
+  displayName      String
+  type             String // openai-compatible | mock
+  baseUrl          String
+  isEnabled        Boolean @default(true)
+  supportsStreaming Boolean @default(true)
+}
